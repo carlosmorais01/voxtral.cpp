@@ -2434,8 +2434,11 @@ static bool run_decoder_step(
     int32_t         * token_out)    // optional — greedy argmax token (cheap readback)
 {
     if (ctx->kv_used >= VOXTRAL_DEC_WINDOW) {
-        kv_cache_shift_left(ctx, 1);
-        ctx->kv_used = VOXTRAL_DEC_WINDOW - 1;
+        // Shifting copies the whole cache through host memory, so it drops a
+        // quarter at a time: one position per step cannot keep up in real time.
+        constexpr int32_t shift = VOXTRAL_DEC_WINDOW / 4;
+        kv_cache_shift_left(ctx, shift);
+        ctx->kv_used = VOXTRAL_DEC_WINDOW - shift;
     }
 
     static thread_local std::vector<uint8_t> step_meta_buf;
